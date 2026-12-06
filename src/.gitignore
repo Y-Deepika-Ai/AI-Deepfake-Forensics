@@ -1,0 +1,22 @@
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Local test videos
+sample_videos/
+Data to test/
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.pth
+*.pt
+*.onnx
+*.zip
+*.log

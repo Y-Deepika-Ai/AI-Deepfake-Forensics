@@ -1,0 +1,14 @@
+{
+    "project": "Deepfake Video Detection",
+    "architecture": "MobileNetV3-Small + Bidirectional GRU + Attention",
+    "image_size": 160,
+    "frames_per_video": 8,
+    "class_mapping": {
+        "FAKE": 0,
+        "REAL": 1
+    },
+    "normalization": "ImageNet",
+    "decision_threshold": 0.53,
+    "device": "CPU supported",
+    "validation_macro_f1_at_threshold": 0.8767
+}

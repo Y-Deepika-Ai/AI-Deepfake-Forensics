@@ -1,0 +1,10 @@
+{
+    "real_probability_threshold": 0.53,
+    "class_mapping": {
+        "FAKE": 0,
+        "REAL": 1
+    },
+    "calibrated_using": "validation",
+    "validation_macro_f1_at_threshold": 0.8766666666666667,
+    "note": "Threshold selected using validation data. It is not an independent test result."
+}
