@@ -1,6 +1,10 @@
+
 import torch
 import torch.nn as nn
 from torchvision.models import mobilenet_v3_small
+
+from .evaf_tc import EVAFTemporalConsistency
+from .feature_fusion import EVAFFeatureFusion
 
 
 class TemporalDeepfakeModel(nn.Module):
@@ -27,6 +31,7 @@ class TemporalDeepfakeModel(nn.Module):
             nn.Linear(128, 1)
         )
 
+        # Original classifier: preserved for checkpoint compatibility.
         self.classifier = nn.Sequential(
             nn.Linear(512, 128),
             nn.ReLU(inplace=True),
@@ -34,10 +39,32 @@ class TemporalDeepfakeModel(nn.Module):
             nn.Linear(128, 2)
         )
 
+        # New EVAF-TC consistency branch.
+        self.evaf_tc = EVAFTemporalConsistency(
+            feature_dim=576,
+            hidden_dim=128
+        )
+
+        # New feature fusion.
+        self.feature_fusion = EVAFFeatureFusion()
+
     def forward(self, videos):
 
-        batch_size, time_steps, channels, height, width = videos.shape
+        if videos.ndim != 5:
+            raise ValueError(
+                "Input must have shape [B,T,C,H,W]"
+            )
 
+        batch_size, time_steps, channels, height, width = (
+            videos.shape
+        )
+
+        if time_steps < 2:
+            raise ValueError(
+                "At least two frames are required."
+            )
+
+        # Extract visual features.
         x = videos.reshape(
             batch_size * time_steps,
             channels,
@@ -49,15 +76,40 @@ class TemporalDeepfakeModel(nn.Module):
         x = self.pool(x)
         x = x.flatten(1)
 
-        x = x.reshape(batch_size, time_steps, 576)
+        features = x.reshape(
+            batch_size,
+            time_steps,
+            576
+        )
 
-        x, _ = self.temporal(x)
+        # Existing BiGRU.
+        temporal_features, _ = self.temporal(features)
 
+        # Existing temporal attention.
         attention_weights = torch.softmax(
-            self.attention(x),
+            self.attention(temporal_features),
             dim=1
         )
 
-        x = torch.sum(x * attention_weights, dim=1)
+        attended_features = torch.sum(
+            temporal_features * attention_weights,
+            dim=1
+        )
 
-        return self.classifier(x)
+        # Existing classifier.
+        original_logits = self.classifier(
+            attended_features
+        )
+
+        # New temporal consistency analysis.
+        consistency_features = self.evaf_tc(
+            features
+        )
+
+        # Fuse original and consistency predictions.
+        final_logits = self.feature_fusion(
+            original_logits,
+            consistency_features
+        )
+
+        return final_logits
